@@ -3,10 +3,19 @@ const prisma = require('./utils/prisma');
 const PORT = process.env.PORT || 5000;
 
 // Start server
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, async () => {
   console.log(`Server running on port ${PORT}`);
-  console.log(`Base URL: http://localhost:${PORT}/api`);
+  console.log(`Base URL: http://localhost:${PORT}/v1/api`);
+  
+  // Test Prisma connection
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    console.log('[Boot] Prisma test query OK');
+  } catch (e) {
+    console.error('[Boot] Prisma test query failed:', e);
+  }
 });
+
 
 // Handle shutdown gracefully
 const shutdown = async () => {

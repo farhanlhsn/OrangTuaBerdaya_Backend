@@ -1,16 +1,5 @@
-/**
- * Kelas Error Kustom untuk Representasi Error HTTP.
- * Gunakan ini di seluruh aplikasi Anda (services, controllers) untuk melempar error
- * yang memiliki status code dan pesan yang jelas.
- * Error ini akan ditangkap oleh errorHandler middleware terpusat.
- *
- * @example
- * import { HttpError } from './apiResponse.js';
- * if (!user) {
- *   throw new HttpError(404, 'User tidak ditemukan');
- * }
- */
-export class HttpError extends Error {
+// src/utils/apiResponse.js (CommonJS)
+class HttpError extends Error {
   constructor(statusCode, message) {
     super(message);
     this.name = 'HttpError';
@@ -19,43 +8,70 @@ export class HttpError extends Error {
 }
 
 /**
- * Fungsi dasar untuk mengirim respons sukses yang terstruktur.
- * @param {object} res - Objek Response dari Express.
- * @param {number} statusCode - Kode status HTTP (e.g., 200, 201).
- * @param {string} message - Pesan sukses.
- * @param {object|array|null} data - Data yang akan dikirim.
+ * Success response helper - returns object (not direct response)
  */
-function successResponse(res, statusCode, message, data = null) {
-  const responsePayload = {
-    success: true,
-    statusCode,
-    message,
-  };
-
-  if (data !== null) {
-    responsePayload.data = data;
-  }
-
-  res.status(statusCode).json(responsePayload);
+function successResponse(message, data = null, statusCode = 200) {
+  const payload = { success: true, statusCode, message };
+  if (data !== null) payload.data = data;
+  return payload;
 }
 
 /**
- * Helper untuk mengirim respons 200 OK.
- * @param {object} res - Objek Response dari Express.
- * @param {string} message - Pesan sukses.
- * @param {object|array|null} data - Data payload.
+ * Error response helper - returns object (not direct response)
  */
-export function ok(res, message, data = null) {
-  successResponse(res, 200, message, data);
+function errorResponse(message, statusCode = 500, errors = null) {
+  const payload = { success: false, statusCode, message };
+  if (errors !== null) payload.errors = errors;
+  return payload;
 }
 
 /**
- * Helper untuk mengirim respons 201 Created.
- * Berguna setelah berhasil membuat data baru.
- * @param {object} res - Objek Response dari Express.
- * @param {string} message - Pesan sukses.
- * @param {object|array|null} data - Data yang baru dibuat.
+ * Direct response helpers (for backward compatibility)
  */
-export function created(res, message, data = null) {
-  successResponse(res, 201, message, data);
+function ok(res, message, data = null) {
+  const payload = successResponse(message, data, 200);
+  res.status(200).json(payload);
 }
+
+function created(res, message, data = null) {
+  const payload = successResponse(message, data, 201);
+  res.status(201).json(payload);
+}
+
+function badRequest(res, message, errors = null) {
+  const payload = errorResponse(message, 400, errors);
+  res.status(400).json(payload);
+}
+
+function unauthorized(res, message) {
+  const payload = errorResponse(message, 401);
+  res.status(401).json(payload);
+}
+
+function forbidden(res, message) {
+  const payload = errorResponse(message, 403);
+  res.status(403).json(payload);
+}
+
+function notFound(res, message) {
+  const payload = errorResponse(message, 404);
+  res.status(404).json(payload);
+}
+
+function internalError(res, message) {
+  const payload = errorResponse(message, 500);
+  res.status(500).json(payload);
+}
+
+module.exports = { 
+  HttpError, 
+  successResponse, 
+  errorResponse,
+  ok, 
+  created,
+  badRequest,
+  unauthorized,
+  forbidden,
+  notFound,
+  internalError
+};

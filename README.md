@@ -6,7 +6,7 @@ Backend API untuk aplikasi OrangTuaBerdaya - platform untuk memberdayakan orang 
 
 - **Runtime**: Node.js
 - **Framework**: Express.js
-- **Database**: MySQL
+- **Database**: PostgreSQL
 - **ORM**: Prisma
 - **Authentication**: JWT (JSON Web Token)
 - **File Upload**: Multer
@@ -18,7 +18,7 @@ Backend API untuk aplikasi OrangTuaBerdaya - platform untuk memberdayakan orang 
 Pastikan Anda telah menginstall:
 
 - [Node.js](https://nodejs.org/) (v18 atau lebih baru)
-- [MySQL](https://www.mysql.com/) (v8.0 atau lebih baru)
+- [PostgreSQL](https://www.postgresql.org/) (v17 atau lebih baru)
 - [npm](https://www.npmjs.com/) atau [yarn](https://yarnpkg.com/)
 
 ## 🛠️ Installation
@@ -39,17 +39,37 @@ Pastikan Anda telah menginstall:
    Buat file `.env` di root directory dan isi dengan:
    ```env
    PORT=6060
-   DATABASE_URL="mysql://username:password@localhost:3306/database_name"
-   JWT_SECRET="your_jwt_secret_key"
-   JWT_REFRESH_SECRET="your_jwt_refresh_secret_key"
+   DATABASE_URL="postgresql://user:pass@localhost:5432/careforce?schema=public&connection_limit=5&socket_timeout=3"
+   JWT_SECRET="xxxxxx"
+   JWT_REFRESH_SECRET="xxxxx"
    JWT_EXPIRES_IN=1d
    UPLOAD_DIR="./uploads"
-   FILE_SIZE_LIMIT=2
+   FILE_SIZE_LIMIT=2 # dalam MB
+
+   GMAIL_CLIENT_ID = "xxxxxx-xxxxxxxxx.apps.googleusercontent.com"
+   GMAIL_CLIENT_SECRET = "xxxxx-xxxxxxxxx"
+   GMAIL_REDIRECT_URI = "https://developers.google.com/oauthplayground"
+   GMAIL_REFRESH_TOKEN = "1//xxxxxxx-xxxxxxxx-xxxxxxx"
+   GMAIL_USER = "xxxxx@gmail.com"
+
+   BASE_URL = "http://localhost:6060/v1/api"
+
+   // The worker link that you use the proxy
+   R2_PUBLIC_URL="xxxx.com"
+
+   R2_ACCESSKEY="xxxxx"
+   R2_SECRETACCESSKEY="xxxxx"
+
+   // Your R2 API URL
+   R2_URL="https://xxxxxxxx.r2.cloudflarestorage.com"
+
+   R2_BUCKET_NAME="otb-upload-file"
+   R2_ACCOUNT_ID="xxxxxxx"
    ```
 
 4. **Setup database**
    
-   Pastikan MySQL server berjalan, lalu buat database:
+   Pastikan PostgreSQL server berjalan, lalu buat database:
    ```sql
    CREATE DATABASE careforce;
    ```
@@ -107,14 +127,117 @@ npm run dev
 npm start
 ```
 
-## 🌐 API Endpoints
+## 📚 API Documentation
 
-Base URL: `http://localhost:6060/v1/api`
+### 🌐 Interactive Documentation (Swagger)
+
+Akses dokumentasi API interaktif di:
+```
+http://localhost:6060/api-docs
+```
+
+### Base URL
+```
+Development: http://localhost:6060/v1/api
+Production:  https://api.orangtuaberdaya.com/v1/api
+```
+
+### 🔐 Authentication
+
+API menggunakan JWT (JSON Web Token). Setelah login, gunakan access token di header:
+```http
+Authorization: Bearer <your-access-token>
+```
+
+### 📋 Available Endpoints
+
+#### 🔑 Authentication (`/auth`)
+- `POST /register` - Register new user
+- `POST /login` - Login user  
+- `POST /refresh` - Refresh access token
+- `GET /verify-email` - Verify email address
+- `POST /resend-verification` - Resend verification email
+- `POST /logout` - Logout user
+
+#### 👤 Users (`/users`)
+- `PUT /edit-profile` - Edit user profile
+- `POST /upload/{uploadType}` - Upload files (CV, profile picture)
+
+#### 🏢 Companies (`/companies`)
+- `POST /` - Create company profile
+- `GET /` - Get all companies (public)
+- `GET /{companyId}` - Get company details
+- `PUT /{companyId}` - Update company profile
+- `POST /{companyId}/logo` - Upload company logo
+- `DELETE /{companyId}/logo` - Delete company logo
+- `POST /{companyId}/documents` - Upload supporting documents
+- `POST /request-verification` - Request company verification
+
+#### 💼 Jobs (`/jobs`)
+- `GET /` - List jobs with filtering & pagination
+- `GET /{jobId}` - Get job details
+- `POST /` - Create new job (PemberiKerja only)
+- `PUT /{jobId}` - Update job
+- `DELETE /{jobId}` - Delete job
+- `GET /my/listings` - Get user's job listings
+
+#### ⚙️ Admin (`/admin`)
+- `GET /companies/pending` - Get pending companies
+- `GET /companies/stats` - Get verification statistics
+- `GET /companies` - Get all companies (admin view)
+- `GET /companies/{companyId}` - Get company details (admin)
+- `POST /companies/{companyId}/verify` - Verify company
+- `POST /companies/{companyId}/reject` - Reject company
+
+### 👥 User Roles
+
+- **PencariKerja**: Browse jobs, manage profile, apply for jobs
+- **PemberiKerja**: Create company profile, post jobs, manage applications
+- **Admin**: Verify companies, manage platform
+
+### 📁 File Upload Support
+
+- **Profile Picture**: JPG, PNG, WEBP (max 2MB)
+- **CV**: PDF (max 5MB)
+- **Company Logo**: JPG, PNG, WEBP (max 2MB)
+- **Company Documents**: PDF, JPG, PNG (max 10MB per file)
+
+### 🚦 Rate Limiting
+
+- Authentication: 5 requests/15min
+- File Upload: 10 requests/15min
+- General API: 1000 requests/15min
+- Search: 100 requests/15min
+
+### 🔧 Testing API
+
+**With cURL:**
+```bash
+# Register
+curl -X POST http://localhost:6060/v1/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"password123","nama":"Test User","role":"PencariKerja"}'
+
+# Login  
+curl -X POST http://localhost:6060/v1/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"password123"}'
+
+# Get jobs
+curl -X GET "http://localhost:6060/v1/api/jobs?page=1&limit=10" \
+  -H "Authorization: Bearer <your-token>"
+```
+
+**With Swagger UI:**
+1. Buka http://localhost:6060/api-docs
+2. Click "Authorize" button
+3. Enter: `Bearer <your-access-token>`
+4. Test endpoints langsung dari browser
 
 
 ## 🗄️ Database
 
-Project menggunakan MySQL dengan Prisma ORM. Schema database didefinisikan di `prisma/schema.prisma`.
+Project menggunakan PostgreSQL dengan Prisma ORM. Schema database didefinisikan di `prisma/schema.prisma`.
 
 ### Prisma Commands
 

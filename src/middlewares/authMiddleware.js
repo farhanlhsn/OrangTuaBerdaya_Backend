@@ -1,5 +1,5 @@
-import jwt from 'jsonwebtoken';
-import { HttpError } from '../utils/apiResponse.js';
+const jwt = require('jsonwebtoken');
+const { HttpError } = require('../utils/apiResponse.js');
 
 const authMiddleware = (req, res, next) => {
   try {
@@ -12,7 +12,10 @@ const authMiddleware = (req, res, next) => {
     // Ambil token dari header "Bearer <token>"
     const token = authHeader.split(' ')[1];
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+      issuer: 'orangtuaberdaya-backend',
+      audience: 'orangtuaberdaya-app',
+    });
 
     req.user = decoded;
 
@@ -29,4 +32,7 @@ const authMiddleware = (req, res, next) => {
   }
 }
 
-export default authMiddleware;
+module.exports = {
+    verifyToken: authMiddleware,
+    authMiddleware
+};

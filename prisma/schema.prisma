@@ -1,15 +1,291 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
   output   = "../generated/prisma"
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+model User {
+  userId            Int                 @id @default(autoincrement())
+  email             String              @unique
+  nama              String
+  noTelpon          String?
+  tanggalDaftar     DateTime            @default(now())
+  statusVerifikasi  VerificationStatus  @default(PENDING)
+  role              UserRole
+  ringkasan         String?
+  pengalaman        String?
+  keterampilan      String[]
+  Pendidikan        String?
+  cvFile            String?
+  fotoProfil        String?
+  statusProfil      ProfileStatus?      @default(DRAFT)
+  ketersediaan      String?
+  jabatan           String?
+  departemen        String?
+  updatedAt         DateTime?           @updatedAt
+  deletedAt         DateTime?
+  accounts          Account[]
+  RefreshToken      RefreshToken[]
+  VerificationToken VerificationToken[]
+  companyProfile    CompanyProfile?
+  preferensiKerja   PreferensiKerja?
+  applications      Application[]
+  jobListings       JobListing[]
+  sentMessages      Message[]           @relation("SentMessages")
+  receivedMessages  Message[]           @relation("ReceivedMessages")
+
+  @@unique([email, deletedAt], name: "unique_email_active")
+  @@index([role], map: "idx_user_role")
+  @@index([statusVerifikasi], map: "idx_user_verification")
+  @@index([statusProfil], map: "idx_seeker_profile_status")
+  @@index([tanggalDaftar], map: "idx_user_signup_date")
+  @@index([deletedAt], map: "idx_user_deleted")
+  @@map("Users")
+}
+
+model VerificationToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  userId    Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+}
+
+model RefreshToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  userId    Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+}
+
+model Account {
+  id                Int       @id @default(autoincrement())
+  userId            Int
+  provider          Provider
+  providerAccountId String
+  email             String?
+  password          String?
+  access_token      String?
+  refresh_token     String?
+  id_token          String?
+  expires_at        Int?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime? @updatedAt
+  user              User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([providerAccountId], map: "idx_provider_account_id")
+  @@index([userId], map: "idx_account_user_id")
+}
+
+model PreferensiKerja {
+  preferensiId      Int       @id @default(autoincrement())
+  kategoriPekerjaan String[]
+  lokasi            String[]
+  tipeKerja         WorkType
+  rentangGaji       GajiRange
+  jadwalFleksible   Boolean
+  userId            Int       @unique
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime? @updatedAt
+  deletedAt         DateTime?
+  user              User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId], map: "idx_pref_user_id")
+  @@index([tipeKerja], map: "idx_pref_work_type")
+  @@index([jadwalFleksible], map: "idx_pref_flexible")
+  @@index([deletedAt], map: "idx_pref_deleted")
+  @@map("PreferensiKerja")
+}
+
+model CompanyProfile {
+  companyId        Int                @id @default(autoincrement())
+  namaPerusahaan   String
+  alamat           String
+  logo             String
+  deskripsi        String
+  industri         String
+  ukuranPerusahaan String
+  benefit          String[]
+  website          String?
+  statusVerifikasi VerificationStatus
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime?          @updatedAt
+  deletedAt        DateTime?
+  dokumenPendukung String[]
+  userId           Int               @unique
+  user             User              @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  jobListings      JobListing[]
+
+  @@unique([namaPerusahaan, deletedAt], name: "unique_company_name_active")
+  @@index([industri], map: "idx_company_industry")
+  @@index([statusVerifikasi], map: "idx_company_verification")
+  @@index([ukuranPerusahaan], map: "idx_company_size")
+  @@index([deletedAt], map: "idx_company_deleted")
+  @@map("CompanyProfile")
+}
+
+model JobListing {
+  jobId          Int          @id @default(autoincrement())
+  judulPosisi    String
+  kategori       String
+  deskripsi      String
+  persyaratan    String[]
+  gaji           GajiRange
+  lokasi         String
+  tipeKerja      WorkType
+  jadwalKerja    ScheduleType
+  tanggalPosting DateTime
+  deadline       DateTime
+  status         JobStatus
+  companyId      Int
+  userId         Int
+  updatedAt      DateTime?    @updatedAt
+  deletedAt      DateTime?
+  company        CompanyProfile @relation(fields: [companyId], references: [companyId], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  applications   Application[]
+
+  @@index([companyId], map: "idx_job_company_id")
+  @@index([userId], map: "idx_job_user_id")
+  @@index([kategori], map: "idx_job_category")
+  @@index([lokasi], map: "idx_job_location")
+  @@index([tipeKerja], map: "idx_job_work_type")
+  @@index([jadwalKerja], map: "idx_job_schedule")
+  @@index([status], map: "idx_job_status")
+  @@index([tanggalPosting], map: "idx_job_posted")
+  @@index([deadline], map: "idx_job_deadline")
+  @@index([deletedAt], map: "idx_job_deleted")
+  @@map("JobListing")
+}
+
+model Application {
+  applicationId  Int               @id @default(autoincrement())
+  tanggalLamaran DateTime
+  coverLetter    String
+  cvPath         String
+  status         ApplicationStatus
+  notes          String
+  rating         Int
+  timeline       StatusHistory[]
+  userId         Int
+  jobId          Int
+  updatedAt      DateTime?         @updatedAt
+  deletedAt      DateTime?
+  user           User              @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  job            JobListing        @relation(fields: [jobId], references: [jobId], onDelete: Cascade)
+
+  @@index([userId], map: "idx_app_user_id")
+  @@index([jobId], map: "idx_app_job_id")
+  @@index([status], map: "idx_app_status")
+  @@index([rating], map: "idx_app_rating")
+  @@index([tanggalLamaran], map: "idx_app_date")
+  @@index([deletedAt], map: "idx_app_deleted")
+  @@map("Application")
+}
+
+model Message {
+  messageId  Int       @id @default(autoincrement())
+  senderId   Int
+  receiverId Int
+  content    String
+  timestamp  DateTime
+  isRead     Boolean
+  attachment String?
+  deletedAt  DateTime?
+  sender     User      @relation("SentMessages", fields: [senderId], references: [userId], onDelete: Cascade)
+  receiver   User      @relation("ReceivedMessages", fields: [receiverId], references: [userId], onDelete: Cascade)
+
+  @@index([senderId], map: "idx_msg_sender")
+  @@index([receiverId], map: "idx_msg_receiver")
+  @@index([timestamp], map: "idx_msg_timestamp")
+  @@index([isRead], map: "idx_msg_read_status")
+  @@index([deletedAt], map: "idx_msg_deleted")
+  @@map("Message")
+}
+
+enum Provider {
+  GOOGLE
+  CREDENTIALS
+}
+
+enum UserRole {
+  PencariKerja
+  PemberiKerja
+  Admin
+}
+
+enum ProfileStatus {
+  DRAFT
+  INCOMPLETE
+  COMPLETE
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum JobStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+  EXPIRED
+  CANCELLED
+}
+
+enum GajiRange {
+  BELOW_3JT
+  RANGE_3JT_5JT
+  RANGE_5JT_10JT
+  RANGE_10JT_20JT
+  ABOVE_20JT
+  NEGOTIABLE
+}
+
+enum WorkType {
+  FULL_TIME
+  PART_TIME
+  REMOTE
+  HYBRID
+  FLEXIBLE
+}
+
+enum ScheduleType {
+  FULL_TIME
+  PART_TIME
+  SHIFT
+  FLEXIBLE
+  ON_CALL
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  INTERVIEW_SCHEDULED
+  OFFER_MADE
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum StatusHistory {
+  SUBMITTED
+  UNDER_REVIEW
+  INTERVIEW_SCHEDULED
+  INTERVIEW_COMPLETED
+  OFFER_MADE
+  OFFER_ACCEPTED
+  OFFER_REJECTED
+  HIRED
+  REJECTED
+  WITHDRAWN
 }

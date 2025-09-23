@@ -1,67 +1,95 @@
 /**
  * @file Middleware penanganan error terpusat untuk aplikasi Express.
  * WAJIB ditempatkan di akhir rantai middleware (setelah semua rute).
- * Fungsinya adalah menangkap semua error, baik yang dilempar secara eksplisit (HttpError)
- * maupun yang tidak terduga, lalu mengirimkan respons JSON yang terstruktur.
  */
-import { ZodError } from 'zod';
-import { HttpError } from '../utils/apiResponse.js';
+const multer = require('multer');
+const { ZodError } = require('zod');
+const { HttpError, errorResponse } = require('../utils/apiResponse.js');
+const { AuthError, ValidationError, NotFoundError, ForbiddenError, CustomError } = require('../utils/errors');
 
 /**
  * Middleware Error Handler Utama.
- * @param {Error} err - Objek error yang ditangkap.
- * @param {object} req - Objek Request dari Express.
- * @param {object} res - Objek Response dari Express.
- * @param {function} next - Fungsi next dari Express.
  */
 const errorHandler = (err, req, res, next) => {
   // Log error ke konsol untuk debugging.
-  // Di lingkungan produksi, pertimbangkan menggunakan logger yang lebih canggih seperti Winston atau Pino.
   console.error(err);
 
-  // 1. Menangani error yang kita lempar secara sengaja (HttpError)
+  // 0) MulterError (upload)
+  if (err instanceof multer.MulterError) {
+    let msg = 'File upload error';
+    switch (err.code) {
+      case 'LIMIT_FILE_SIZE':
+        msg = 'File too large';
+        break;
+      case 'LIMIT_FILE_COUNT':
+        msg = 'Too many files';
+        break;
+      case 'LIMIT_UNEXPECTED_FILE':
+        msg = 'Unexpected file field';
+        break;
+      default:
+        msg = err.message || msg;
+    }
+    const response = errorResponse(msg, 400);
+    return res.status(400).json(response);
+  }
+
+  // 1) HttpError (yang kamu lempar eksplisit)
   if (err instanceof HttpError) {
-    return res.status(err.statusCode).json({
-      success: false,
-      statusCode: err.statusCode,
-      message: err.message,
-    });
+    const response = errorResponse(err.message, err.statusCode);
+    return res.status(err.statusCode).json(response);
   }
 
-  // 2. Menangani error validasi dari Zod
+  // 2) AuthError
+  if (err instanceof AuthError) {
+    const response = errorResponse(err.message, err.statusCode, { code: err.code });
+    return res.status(err.statusCode).json(response);
+  }
+
+  // 3) ValidationError
+  if (err instanceof ValidationError) {
+    const response = errorResponse(err.message, err.statusCode, { details: err.details });
+    return res.status(err.statusCode).json(response);
+  }
+
+  // 4) NotFoundError
+  if (err instanceof NotFoundError) {
+    const response = errorResponse(err.message, err.statusCode);
+    return res.status(err.statusCode).json(response);
+  }
+
+  // 5) ForbiddenError
+  if (err instanceof ForbiddenError) {
+    const response = errorResponse(err.message, err.statusCode);
+    return res.status(err.statusCode).json(response);
+  }
+
+  // 6) Zod validation error
   if (err instanceof ZodError) {
-    // Menggabungkan semua pesan error dari Zod menjadi satu string atau mengirim array.
-    // Di sini kita ambil pesan pertama untuk kesederhanaan.
-    const errorMessage = err.errors.map((e) => e.message).join(', ');
-    return res.status(400).json({
-      success: false,
-      statusCode: 400,
-      message: `Bad Request: ${errorMessage}`,
-      details: err.errors, 
-    });
+    const errorMessage = err.issues.map((e) => e.message).join(', ');
+    const response = errorResponse(`Bad Request: ${errorMessage}`, 400, { details: err.issues });
+    return res.status(400).json(response);
   }
 
-  // 3. Menangani error JSON tidak valid dari body-parser/express.json()
-  if (err instanceof SyntaxError && 'body' in err) {
-    return res.status(400).json({
-      success: false,
-      statusCode: 400,
-      message: 'Bad Request: Malformed JSON',
-    });
+  // 7) CustomError (umum di service)
+  if (err instanceof CustomError) {
+    const response = errorResponse(err.message, err.statusCode);
+    return res.status(err.statusCode).json(response);
   }
-  
-  // 4. Fallback untuk semua error lainnya (Internal Server Error)
+
+  // 8) JSON parse error dari express.json()
+  if (err instanceof SyntaxError && 'body' in err) {
+    const response = errorResponse('Bad Request: Malformed JSON', 400);
+    return res.status(400).json(response);
+  }
+
+  // 9) Fallback
   const isProduction = process.env.NODE_ENV === 'production';
   const statusCode = 500;
   const message = isProduction ? 'Internal Server Error' : err.message || 'An unexpected error occurred';
-
-  return res.status(statusCode).json({
-    success: false,
-    statusCode,
-    message,
-    // Di development, kita bisa tambahkan stack trace untuk mempermudah debugging
-    ...( !isProduction && { stack: err.stack } )
-  });
+  const errorData = !isProduction ? { stack: err.stack } : null;
+  const response = errorResponse(message, statusCode, errorData);
+  return res.status(statusCode).json(response);
 };
 
-export default errorHandler;
+module.exports = errorHandler;
