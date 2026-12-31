@@ -297,7 +297,9 @@ docker run -p 6060:6060 orangtuaberdaya-backend
 
 ## 📝 License
 
-This project is licensed under the ISC License.
+Copyright (C) 2025 Muhammad Farhan Al Hasan
+
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) or later (`AGPL-3.0-or-later`). If you distribute a modified version, or run one for others to use over a network, you must provide its source code under the same license.
 
 ## 👥 Team
 

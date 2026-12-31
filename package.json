@@ -2,7 +2,7 @@
   "name": "orangtuaberdaya_backend",
   "version": "1.0.0",
   "description": "Aplikasi Pencarian Pekerjaan Untuk Orang Tua",
-  "license": "ISC",
+  "license": "AGPL-3.0-or-later",
   "author": "careforce",
   "type": "commonjs",
   "main": "index.js",
